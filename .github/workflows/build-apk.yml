@@ -21,16 +21,27 @@ jobs:
       - name: Setup Android SDK (cmdline-tools)
         uses: android-actions/setup-android@v3
 
-      - name: Accept licenses & install SDK packages
+      - name: Install SDK packages (绝对路径调用，先接受许可)
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK" ]; then SDK=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1); fi
+          echo "Using sdkmanager: $SDK"
+          yes | "$SDK" --licenses
+          "$SDK" "platforms;android-34" "build-tools;34.0.0"
+          "$SDK" --version
 
-      - name: Build Debug APK (no wrapper jar needed)
+      - name: Diagnostics
+        run: |
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME"
+
+      - name: Build Debug APK
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: 8.6
-          arguments: :app:assembleDebug
+          arguments: :app:assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
