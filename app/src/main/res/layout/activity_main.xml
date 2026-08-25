@@ -48,7 +48,7 @@
                 android:hint="纬度 Lat"
                 android:inputType="numberSigned|numberDecimal"
                 android:textColor="#FFFFFF"
-                android:hintTextColor="#AAAAAA"
+                android:textColorHint="#AAAAAA"
                 android:textSize="14sp" />
 
             <EditText
@@ -59,7 +59,7 @@
                 android:hint="经度 Lng"
                 android:inputType="numberSigned|numberDecimal"
                 android:textColor="#FFFFFF"
-                android:hintTextColor="#AAAAAA"
+                android:textColorHint="#AAAAAA"
                 android:textSize="14sp" />
 
             <Button
