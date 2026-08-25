@@ -106,11 +106,11 @@ class MainActivity : AppCompatActivity() {
 
         // 单击地图任意位置设为模拟点
         val events = MapEventsOverlay(object : MapEventsReceiver {
-            override fun onSingleTapConfirmedHelper(p: GeoPoint?): Boolean {
-                p?.let { setTarget(it.latitude, it.longitude) }
+            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                setTarget(p.latitude, p.longitude)
                 return true
             }
-            override fun onLongPressHelper(p: GeoPoint?): Boolean = false
+            override fun longPressHelper(p: GeoPoint): Boolean = false
         })
         map.overlays.add(events)
 
