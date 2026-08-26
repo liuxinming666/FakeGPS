@@ -46,12 +46,13 @@ class MockLocationService : Service() {
         private const val TICK_MS = 1000L
     }
 
-    // 需要被 mock 的全部 provider：GPS + NETWORK + PASSIVE
-    // PASSIVE 用于覆盖「被动读取上次位置」的 App；NETWORK 覆盖框架层网络定位
+    // 需要被 mock 的全部 provider：GPS + NETWORK
+    // 注：PASSIVE_PROVIDER 是系统保留 provider，不可用 addTestProvider 覆盖（会抛
+    // IllegalArgumentException 导致整个 startMock 失败）——它只转发 GPS/网络 provider
+    // 的位置，mock 好下面两个后自然会被它转发，无需也不能单独 mock。
     private val mockProviders = arrayOf(
         LocationManager.GPS_PROVIDER,
-        LocationManager.NETWORK_PROVIDER,
-        LocationManager.PASSIVE_PROVIDER
+        LocationManager.NETWORK_PROVIDER
     )
 
     private lateinit var locationManager: LocationManager
