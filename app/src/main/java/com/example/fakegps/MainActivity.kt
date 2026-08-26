@@ -256,6 +256,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun forceStart() {
+        // 乐观更新：点击「开始」即把状态置为运行中并刷新按钮/文案，不依赖状态广播的时序
+        // （若服务随后真的失败，ERROR 广播会把状态改回并弹提示）
+        isRunning = true
+        refreshUI()
         val i = Intent(this, MockLocationService::class.java).apply {
             action = MockLocationService.ACTION_START
             putExtra(MockLocationService.EXTRA_LAT, targetLat)

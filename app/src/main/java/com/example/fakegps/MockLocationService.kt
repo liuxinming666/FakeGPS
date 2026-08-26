@@ -227,7 +227,9 @@ class MockLocationService : Service() {
     }
 
     private fun sendStatus(msg: String) {
-        val i = Intent(STATUS_ACTION)
+        // 小米/MIUI 会拦截「隐式广播」以省电，导致 Activity 收不到状态、按钮文案不切换。
+        // 用 setPackage 把广播变成「显式发给本应用」，可稳定送达（同应用显式广播不被拦截）。
+        val i = Intent(STATUS_ACTION).apply { setPackage(packageName) }
         i.putExtra("status", msg)
         i.putExtra("lat", curLat)
         i.putExtra("lng", curLng)
