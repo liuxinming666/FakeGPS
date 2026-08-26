@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private val favManager by lazy { FavoritesManager(this) }
     private var pendingStart = false
     private var programmaticSelection = false
+    private var joyToastShown = false   // 防止一次拖拽过程中重复弹 Toast
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -142,6 +143,23 @@ class MainActivity : AppCompatActivity() {
         btnToggle.setOnClickListener { onToggle() }
 
         joystick.onMove = { nx, ny, active ->
+            if (!active) {
+                // 松手：重置提示标记，下次拖拽可再提示
+                joyToastShown = false
+                return@joystick.onMove
+            }
+            if (!isRunning) {
+                // 未在模拟中：摇杆无效，给出明确提示而非静默无反应
+                if (!joyToastShown) {
+                    Toast.makeText(this, "摇杆仅在模拟运行中生效，请先点「开始模拟」", Toast.LENGTH_SHORT).show()
+                    joyToastShown = true
+                }
+                return@joystick.onMove
+            }
+            if (!joyToastShown) {
+                Toast.makeText(this, "摇杆已激活：拖动可移动模拟位置（上=北，右=东）", Toast.LENGTH_SHORT).show()
+                joyToastShown = true
+            }
             val i = Intent(this, MockLocationService::class.java).apply {
                 action = MockLocationService.ACTION_JOYSTICK
                 putExtra(MockLocationService.EXTRA_NX, nx)

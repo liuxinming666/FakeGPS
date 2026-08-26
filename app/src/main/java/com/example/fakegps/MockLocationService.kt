@@ -42,7 +42,7 @@ class MockLocationService : Service() {
 
         private const val NOTIF_ID = 1001
         private const val CHANNEL_ID = "mock_location_channel"
-        private const val MOVE_STEP_METERS = 3.0   // 摇杆每 tick 移动距离（米）
+        private const val MOVE_STEP_METERS = 30.0   // 摇杆每 tick 移动距离（米，满推速度≈30m/s，可据需调整）
         private const val TICK_MS = 1000L
     }
 
@@ -152,6 +152,8 @@ class MockLocationService : Service() {
                 return
             } catch (_: Exception) {}
         }
+        // 把当前（可能被摇杆移动的）坐标广播回 Activity，使界面红点与输入框实时跟随
+        sendStatus("RUNNING")
     }
 
     private fun moveByJoystick() {
