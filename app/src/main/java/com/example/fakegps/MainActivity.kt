@@ -84,7 +84,8 @@ class MainActivity : AppCompatActivity() {
         // 绑定视图
         mapView = findViewById(R.id.map)
         // 百度 MapView 必须在 Activity.onCreate 中调用 onCreate，否则地图区域一直灰色/空白
-        mapView.onCreate(savedInstanceState)
+        // 注意：Baidu SDK 8.2.0 的 onCreate 签名为 onCreate(Context, Bundle)，首参必须传 Context
+        mapView.onCreate(this, savedInstanceState)
         baiduMap = mapView.map
         joystick = findViewById(R.id.joystick)
         statusText = findViewById(R.id.statusText)
