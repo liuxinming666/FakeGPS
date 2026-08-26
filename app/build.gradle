@@ -32,7 +32,8 @@ android {
     }
 
     buildFeatures {
-        viewBinding true
+        // 关闭 viewBinding：CI 环境下生成类偶尔不可见导致编译失败，改用 findViewById 更稳妥
+        viewBinding false
     }
 }
 

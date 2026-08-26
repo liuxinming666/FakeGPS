@@ -26,9 +26,18 @@ import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityMainBinding
+    // 不使用 viewBinding，改用 findViewById，避免 CI 环境下生成类不可见导致的编译失败
     private lateinit var map: MapView
     private lateinit var marker: Marker
+    private lateinit var joystick: JoystickView
+    private lateinit var statusText: TextView
+    private lateinit var etLat: EditText
+    private lateinit var etLng: EditText
+    private lateinit var btnSetTarget: Button
+    private lateinit var btnToggle: Button
+    private lateinit var spinnerFav: Spinner
+    private lateinit var btnSaveFav: Button
+    private lateinit var btnDelFav: Button
 
     private var targetLat = 39.9087
     private var targetLng = 116.3975
@@ -53,8 +62,8 @@ class MainActivity : AppCompatActivity() {
             if (!lat.isNaN() && !lng.isNaN()) {
                 targetLat = lat
                 targetLng = lng
-                binding.etLat.setText("%.6f".format(lat))
-                binding.etLng.setText("%.6f".format(lng))
+                etLat.setText("%.6f".format(lat))
+                etLng.setText("%.6f".format(lng))
                 marker.position = GeoPoint(lat, lng)
                 map.invalidate()
             }
@@ -72,8 +81,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+        setContentView(R.layout.activity_main)
+
+        // 绑定视图
+        map = findViewById(R.id.map)
+        joystick = findViewById(R.id.joystick)
+        statusText = findViewById(R.id.statusText)
+        etLat = findViewById(R.id.etLat)
+        etLng = findViewById(R.id.etLng)
+        btnSetTarget = findViewById(R.id.btnSetTarget)
+        btnToggle = findViewById(R.id.btnToggle)
+        spinnerFav = findViewById(R.id.spinnerFav)
+        btnSaveFav = findViewById(R.id.btnSaveFav)
+        btnDelFav = findViewById(R.id.btnDelFav)
 
         // OSMDroid 配置：缓存放在应用私有目录，避免申请存储权限；无需谷歌服务
         Configuration.getInstance().load(this, getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
@@ -83,7 +103,6 @@ class MainActivity : AppCompatActivity() {
         Configuration.getInstance().osmdroidBasePath = cache
         Configuration.getInstance().osmdroidTileCache = cache
 
-        map = binding.map
         map.setTileSource(TileSourceFactory.MAPNIK)
         map.setMultiTouchControls(true)
         map.controller.setZoom(15)
@@ -114,19 +133,19 @@ class MainActivity : AppCompatActivity() {
         })
         map.overlays.add(events)
 
-        binding.etLat.setText("%.6f".format(targetLat))
-        binding.etLng.setText("%.6f".format(targetLng))
+        etLat.setText("%.6f".format(targetLat))
+        etLng.setText("%.6f".format(targetLng))
 
-        binding.btnSetTarget.setOnClickListener {
-            val lat = binding.etLat.text.toString().toDoubleOrNull()
-            val lng = binding.etLng.text.toString().toDoubleOrNull()
+        btnSetTarget.setOnClickListener {
+            val lat = etLat.text.toString().toDoubleOrNull()
+            val lng = etLng.text.toString().toDoubleOrNull()
             if (lat != null && lng != null) setTarget(lat, lng)
             else Toast.makeText(this, "请输入有效的经纬度", Toast.LENGTH_SHORT).show()
         }
 
-        binding.btnToggle.setOnClickListener { onToggle() }
+        btnToggle.setOnClickListener { onToggle() }
 
-        binding.joystick.onMove = { nx, ny, active ->
+        joystick.onMove = { nx, ny, active ->
             val i = Intent(this, MockLocationService::class.java).apply {
                 action = MockLocationService.ACTION_JOYSTICK
                 putExtra(MockLocationService.EXTRA_NX, nx)
@@ -143,8 +162,8 @@ class MainActivity : AppCompatActivity() {
     private fun setTarget(lat: Double, lng: Double) {
         targetLat = lat
         targetLng = lng
-        binding.etLat.setText("%.6f".format(lat))
-        binding.etLng.setText("%.6f".format(lng))
+        etLat.setText("%.6f".format(lat))
+        etLng.setText("%.6f".format(lng))
         marker.position = GeoPoint(lat, lng)
         map.controller.animateTo(GeoPoint(lat, lng))
         map.invalidate()
@@ -263,8 +282,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUI() {
-        binding.btnToggle.text = if (isRunning) "停止模拟" else "开始模拟"
-        binding.statusText.text = if (isRunning) {
+        btnToggle.text = if (isRunning) "停止模拟" else "开始模拟"
+        statusText.text = if (isRunning) {
             "状态：模拟中 (${"%.5f".format(targetLat)}, ${"%.5f".format(targetLng)})"
         } else {
             "状态：未启动"
@@ -273,7 +292,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupFavorites() {
         refreshFavSpinner()
-        binding.btnSaveFav.setOnClickListener {
+        btnSaveFav.setOnClickListener {
             val defaultName = "点${favManager.getAll().size + 1}"
             val input = EditText(this)
             input.setText(defaultName)
@@ -289,15 +308,15 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("取消", null)
                 .show()
         }
-        binding.btnDelFav.setOnClickListener {
-            val pos = binding.spinnerFav.selectedItemPosition
+        btnDelFav.setOnClickListener {
+            val pos = spinnerFav.selectedItemPosition
             val list = favManager.getAll()
             if (pos in list.indices) {
                 favManager.remove(list[pos].name)
                 refreshFavSpinner()
             }
         }
-        binding.spinnerFav.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        spinnerFav.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>, v: android.view.View?, pos: Int, id: Long) {
                 if (programmaticSelection) return
                 val list = favManager.getAll()
@@ -312,8 +331,8 @@ class MainActivity : AppCompatActivity() {
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, list)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         programmaticSelection = true
-        binding.spinnerFav.adapter = adapter
-        binding.spinnerFav.post { programmaticSelection = false }
+        spinnerFav.adapter = adapter
+        spinnerFav.post { programmaticSelection = false }
     }
 
     override fun onResume() {
