@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
             override fun onMapClick(p: LatLng?) {
                 p?.let { setTargetFromBd09(it.latitude, it.longitude) }
             }
-            override fun onMapPoiClick(p: MapPoi?): Boolean = false
+            override fun onMapPoiClick(p: MapPoi?) { /* POI 点击不单独处理，统一交给 onMapClick */ }
         })
 
         baiduMap.setMapStatus(MapStatusUpdateFactory.newLatLngZoom(LatLng(bd.first, bd.second), 15f))
