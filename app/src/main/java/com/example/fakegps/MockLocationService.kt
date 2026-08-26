@@ -46,6 +46,14 @@ class MockLocationService : Service() {
         private const val TICK_MS = 1000L
     }
 
+    // 需要被 mock 的全部 provider：GPS + NETWORK + PASSIVE
+    // PASSIVE 用于覆盖「被动读取上次位置」的 App；NETWORK 覆盖框架层网络定位
+    private val mockProviders = arrayOf(
+        LocationManager.GPS_PROVIDER,
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.PASSIVE_PROVIDER
+    )
+
     private lateinit var locationManager: LocationManager
     private var running = false
     private var joyActive = false
@@ -97,8 +105,7 @@ class MockLocationService : Service() {
         // 必须先进入前台，否则 startForegroundService 会因未调用 startForeground 而崩溃
         ensureForeground()
         try {
-            setupProvider(LocationManager.GPS_PROVIDER)
-            setupProvider(LocationManager.NETWORK_PROVIDER)
+            for (p in mockProviders) setupProvider(p)
         } catch (e: SecurityException) {
             // 未被选为“模拟位置信息应用”
             sendStatus("ERROR_MOCK_PERMISSION")
@@ -115,11 +122,14 @@ class MockLocationService : Service() {
     }
 
     private fun setupProvider(provider: String) {
+        // NETWORK provider 用 COARSE 精度更贴近真实网络定位，避免被按精度过滤
+        val accuracy = if (provider == LocationManager.NETWORK_PROVIDER)
+            Criteria.ACCURACY_COARSE else Criteria.ACCURACY_FINE
         try { locationManager.removeTestProvider(provider) } catch (_: Exception) {}
         locationManager.addTestProvider(
             provider,
             false, false, false, false, true, true, true,
-            Criteria.POWER_LOW, Criteria.ACCURACY_FINE
+            Criteria.POWER_LOW, accuracy
         )
         locationManager.setTestProviderEnabled(provider, true)
         try {
@@ -131,7 +141,7 @@ class MockLocationService : Service() {
 
     private fun publishLocation() {
         if (!running) return
-        for (provider in arrayOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+        for (provider in mockProviders) {
             try {
                 val loc = Location(provider).apply {
                     latitude = curLat
@@ -173,8 +183,9 @@ class MockLocationService : Service() {
         running = false
         joyActive = false
         handler.removeCallbacks(ticker)
-        try { locationManager.removeTestProvider(LocationManager.GPS_PROVIDER) } catch (_: Exception) {}
-        try { locationManager.removeTestProvider(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) {}
+        for (p in mockProviders) {
+            try { locationManager.removeTestProvider(p) } catch (_: Exception) {}
+        }
         try { stopForeground(true) } catch (_: Exception) {}
         stopSelf()
     }
@@ -223,8 +234,9 @@ class MockLocationService : Service() {
     }
 
     override fun onDestroy() {
-        try { locationManager.removeTestProvider(LocationManager.GPS_PROVIDER) } catch (_: Exception) {}
-        try { locationManager.removeTestProvider(LocationManager.NETWORK_PROVIDER) } catch (_: Exception) {}
+        for (p in mockProviders) {
+            try { locationManager.removeTestProvider(p) } catch (_: Exception) {}
+        }
         super.onDestroy()
     }
 
