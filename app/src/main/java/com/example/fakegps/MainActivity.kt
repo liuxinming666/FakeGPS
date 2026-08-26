@@ -8,6 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -15,19 +19,14 @@ import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.Marker
-import java.io.File
+import com.baidu.mapapi.map.*
+import com.baidu.mapapi.model.LatLng
 
 class MainActivity : AppCompatActivity() {
 
     // 不使用 viewBinding，改用 findViewById，避免 CI 环境下生成类不可见导致的编译失败
-    private lateinit var map: MapView
+    private lateinit var mapView: MapView
+    private lateinit var baiduMap: BaiduMap
     private lateinit var marker: Marker
     private lateinit var joystick: JoystickView
     private lateinit var statusText: TextView
@@ -64,8 +63,7 @@ class MainActivity : AppCompatActivity() {
                 targetLng = lng
                 etLat.setText("%.6f".format(lat))
                 etLng.setText("%.6f".format(lng))
-                marker.position = GeoPoint(lat, lng)
-                map.invalidate()
+                updateMarker(lat, lng)
             }
         }
     }
@@ -84,7 +82,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         // 绑定视图
-        map = findViewById(R.id.map)
+        mapView = findViewById(R.id.map)
+        baiduMap = mapView.map
         joystick = findViewById(R.id.joystick)
         statusText = findViewById(R.id.statusText)
         etLat = findViewById(R.id.etLat)
@@ -95,43 +94,34 @@ class MainActivity : AppCompatActivity() {
         btnSaveFav = findViewById(R.id.btnSaveFav)
         btnDelFav = findViewById(R.id.btnDelFav)
 
-        // OSMDroid 配置：缓存放在应用私有目录，避免申请存储权限；无需谷歌服务
-        Configuration.getInstance().load(this, getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-        Configuration.getInstance().userAgentValue = packageName
-        val cache = File(cacheDir, "osmdroid")
-        cache.mkdirs()
-        Configuration.getInstance().osmdroidBasePath = cache
-        Configuration.getInstance().osmdroidTileCache = cache
-
-        map.setTileSource(TileSourceFactory.MAPNIK)
-        map.setMultiTouchControls(true)
-        map.controller.setZoom(15)
-        val start = GeoPoint(targetLat, targetLng)
-        map.controller.setCenter(start)
-
-        marker = Marker(map)
-        marker.position = start
-        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        // 初始标点：内部坐标统一为 WGS-84，显示前转为百度 BD-09
+        val bd = wgs84ToBd09(targetLat, targetLng)
+        marker = baiduMap.addOverlay(
+            MarkerOptions()
+                .position(LatLng(bd.first, bd.second))
+                .icon(makeMarkerBitmap())
+                .draggable(true)
+        ) as Marker
         marker.title = "模拟位置"
-        marker.isDraggable = true
-        marker.setOnMarkerDragListener(object : Marker.OnMarkerDragListener {
-            override fun onMarkerDrag(p0: Marker?) {}
-            override fun onMarkerDragEnd(p0: Marker?) {
-                p0?.position?.let { setTarget(it.latitude, it.longitude) }
+
+        // 标点拖动结束 → 取 BD-09 转回 WGS-84
+        baiduMap.setOnMarkerDragListener(object : BaiduMap.OnMarkerDragListener {
+            override fun onMarkerDrag(p: Marker?) {}
+            override fun onMarkerDragEnd(p: Marker?) {
+                p?.position?.let { setTargetFromBd09(it.latitude, it.longitude) }
             }
-            override fun onMarkerDragStart(p0: Marker?) {}
+            override fun onMarkerDragStart(p: Marker?) {}
         })
-        map.overlays.add(marker)
 
         // 单击地图任意位置设为模拟点
-        val events = MapEventsOverlay(object : MapEventsReceiver {
-            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                setTarget(p.latitude, p.longitude)
-                return true
+        baiduMap.setOnMapClickListener(object : BaiduMap.OnMapClickListener {
+            override fun onMapClick(p: LatLng?) {
+                p?.let { setTargetFromBd09(it.latitude, it.longitude) }
             }
-            override fun longPressHelper(p: GeoPoint): Boolean = false
+            override fun onMapPoiClick(p: MapPoi?): Boolean = false
         })
-        map.overlays.add(events)
+
+        baiduMap.setMapStatus(MapStatusUpdateFactory.newLatLngZoom(LatLng(bd.first, bd.second), 15f))
 
         etLat.setText("%.6f".format(targetLat))
         etLng.setText("%.6f".format(targetLng))
@@ -159,14 +149,30 @@ class MainActivity : AppCompatActivity() {
         refreshUI()
     }
 
+    /** 程序化生成红色圆点作为标点图标，避免依赖特定 drawable 资源（自适应图标无法被 fromResource 解码） */
+    private fun makeMarkerBitmap(): BitmapDescriptor {
+        val size = 48
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint().apply { color = Color.RED; isAntiAlias = true }
+        c.drawCircle(size / 2f, size / 2f, size / 2f - 3, p)
+        return BitmapDescriptorFactory.fromBitmap(bmp)
+    }
+
+    /** 用 WGS-84 坐标更新标点与地图中心（显示前转 BD-09） */
+    private fun updateMarker(lat: Double, lng: Double) {
+        val bd = wgs84ToBd09(lat, lng)
+        marker.position = LatLng(bd.first, bd.second)
+        baiduMap.setMapStatus(MapStatusUpdateFactory.newLatLng(LatLng(bd.first, bd.second)))
+    }
+
+    /** 设置目标点（参数为 WGS-84，与模拟注入保持一致，手填经纬度即真实 GPS 坐标） */
     private fun setTarget(lat: Double, lng: Double) {
         targetLat = lat
         targetLng = lng
         etLat.setText("%.6f".format(lat))
         etLng.setText("%.6f".format(lng))
-        marker.position = GeoPoint(lat, lng)
-        map.controller.animateTo(GeoPoint(lat, lng))
-        map.invalidate()
+        updateMarker(lat, lng)
         if (isRunning) {
             val i = Intent(this, MockLocationService::class.java).apply {
                 action = MockLocationService.ACTION_SET
@@ -175,6 +181,12 @@ class MainActivity : AppCompatActivity() {
             }
             startService(i)
         }
+    }
+
+    /** 从地图点击/拖动得到的 BD-09 坐标，先转回 WGS-84 再设置 */
+    private fun setTargetFromBd09(bdLat: Double, bdLng: Double) {
+        val wgs = bd09ToWgs84(bdLat, bdLng)
+        setTarget(wgs.first, wgs.second)
     }
 
     private fun onToggle() {
@@ -337,7 +349,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        map.onResume()
+        mapView.onResume()
         val filter = IntentFilter(MockLocationService.STATUS_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -348,12 +360,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        map.onPause()
+        mapView.onPause()
         try { unregisterReceiver(statusReceiver) } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        map.onDetach()
+        mapView.onDestroy()
     }
 }

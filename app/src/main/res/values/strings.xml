@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">虚拟定位 FakeGPS</string>
+    <!-- 百度地图 AK：在百度开放平台申请 Android 类型 AK 后，把密钥填到这里 -->
+    <string name="baidu_map_ak">r6BG5TaYbO1kcOWoz9dQ2OWyv9oXt7pk</string>
 </resources>

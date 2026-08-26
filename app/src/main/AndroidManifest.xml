@@ -4,6 +4,8 @@
 
     <!-- 地图瓦片需要联网 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 百度地图获取网络状态、切换数据请求 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 模拟位置 / 前台服务通知 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -16,6 +18,7 @@
         tools:ignore="ProtectedPermissions" />
 
     <application
+        android:name=".FakeGpsApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -37,6 +40,11 @@
             android:name=".MockLocationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- 百度地图 AK（与 strings.xml 的 baidu_map_ak 保持一致） -->
+        <meta-data
+            android:name="com.baidu.lbsapi.API_KEY"
+            android:value="@string/baidu_map_ak" />
     </application>
 
 </manifest>

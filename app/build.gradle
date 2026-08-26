@@ -13,9 +13,27 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0"
+
+        // 仅打包手机常用架构，缩小 APK 体积（百度 SDK 自带 armeabi/arm64 等 .so）
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a"
+        }
+    }
+
+    // 固定 debug 签名：保证每次 CI 构建的 SHA1 恒定，从而能与百度 AK 绑定
+    signingConfigs {
+        debug {
+            storeFile file('keystore/debug.keystore')
+            storePassword 'fakegps123'
+            keyAlias 'fakegps'
+            keyPassword 'fakegps123'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -42,8 +60,8 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
-    // 开源地图，无需 API Key、无需谷歌服务，适合国行小米
-    implementation 'org.osmdroid:osmdroid-android:6.1.18'
+    // 百度地图 SDK（国内直连；需在百度开放平台申请 AK 并绑定签名 SHA1）
+    implementation 'com.baidu.lbsyun:BaiduMapSDK_Map:8.2.0'
     // 收藏夹序列化
     implementation 'com.google.code.gson:gson:2.10.1'
 }
