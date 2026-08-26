@@ -132,8 +132,11 @@ class MainActivity : AppCompatActivity() {
         btnSetTarget.setOnClickListener {
             val lat = etLat.text.toString().toDoubleOrNull()
             val lng = etLng.text.toString().toDoubleOrNull()
-            if (lat != null && lng != null) setTarget(lat, lng)
-            else Toast.makeText(this, "请输入有效的经纬度", Toast.LENGTH_SHORT).show()
+            if (lat != null && lng != null) {
+                setTarget(lat, lng)
+                // 显式反馈，避免“点了没反应”的错觉（红点移动可能不明显）
+                Toast.makeText(this, "已设为目标点 (%.5f, %.5f)".format(lat, lng), Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "请输入有效的经纬度", Toast.LENGTH_SHORT).show()
         }
 
         btnToggle.setOnClickListener { onToggle() }
@@ -194,11 +197,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun onToggle() {
         if (isRunning) {
+            // 即时反馈：点“停止”立刻给提示，后续由服务广播更新状态
+            Toast.makeText(this, "正在停止模拟…", Toast.LENGTH_SHORT).show()
             val i = Intent(this, MockLocationService::class.java).apply {
                 action = MockLocationService.ACTION_STOP
             }
             startService(i)
         } else {
+            // 即时反馈：点“开始”立刻给提示，随后弹权限/模拟位置设置框或真正启动
+            Toast.makeText(this, "正在启动模拟…", Toast.LENGTH_SHORT).show()
             ensurePermissionsThenStart()
         }
     }
